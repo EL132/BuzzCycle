@@ -1,53 +1,72 @@
-/**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
- */
+import { Theme } from '@react-navigation/native';
 
-import { Platform } from 'react-native';
+export const VeloxColors = {
+  matteBlack: '#0B0B0D',
+  offWhite: '#F5F5F5',
+  electricLime: '#B4F000',
+  muted: '#8E8E94',
+  card: '#141418',
+  danger: '#D84C4C',
+} as const;
 
-const tintColorLight = '#0a7ea4';
-const tintColorDark = '#fff';
+export const VeloxTypography = {
+  regular: 'SpaceGrotesk_400Regular',
+  medium: 'SpaceGrotesk_500Medium',
+  bold: 'SpaceGrotesk_700Bold',
+} as const;
 
-export const Colors = {
-  light: {
-    text: '#11181C',
-    background: '#fff',
-    tint: tintColorLight,
-    icon: '#687076',
-    tabIconDefault: '#687076',
-    tabIconSelected: tintColorLight,
+export const veloxNavTheme: Theme = {
+  dark: true,
+  colors: {
+    primary: VeloxColors.electricLime,
+    background: VeloxColors.matteBlack,
+    card: VeloxColors.matteBlack,
+    text: VeloxColors.offWhite,
+    border: VeloxColors.card,
+    notification: VeloxColors.electricLime,
   },
-  dark: {
-    text: '#ECEDEE',
-    background: '#151718',
-    tint: tintColorDark,
-    icon: '#9BA1A6',
-    tabIconDefault: '#9BA1A6',
-    tabIconSelected: tintColorDark,
+  fonts: {
+    regular: {
+      fontFamily: VeloxTypography.regular,
+      fontWeight: '400',
+    },
+    medium: {
+      fontFamily: VeloxTypography.medium,
+      fontWeight: '500',
+    },
+    bold: {
+      fontFamily: VeloxTypography.bold,
+      fontWeight: '700',
+    },
+    heavy: {
+      fontFamily: VeloxTypography.bold,
+      fontWeight: '700',
+    },
   },
 };
 
-export const Fonts = Platform.select({
-  ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
-    sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
-    serif: 'ui-serif',
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
-    rounded: 'ui-rounded',
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
-    mono: 'ui-monospace',
+export const Colors = {
+  light: {
+    text: VeloxColors.offWhite,
+    background: VeloxColors.matteBlack,
+    tint: VeloxColors.electricLime,
+    icon: VeloxColors.muted,
+    tabIconDefault: VeloxColors.muted,
+    tabIconSelected: VeloxColors.electricLime,
   },
-  default: {
-    sans: 'normal',
-    serif: 'serif',
-    rounded: 'normal',
-    mono: 'monospace',
+  dark: {
+    text: VeloxColors.offWhite,
+    background: VeloxColors.matteBlack,
+    tint: VeloxColors.electricLime,
+    icon: VeloxColors.muted,
+    tabIconDefault: VeloxColors.muted,
+    tabIconSelected: VeloxColors.electricLime,
   },
-  web: {
-    sans: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-    serif: "Georgia, 'Times New Roman', serif",
-    rounded: "'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif",
-    mono: "SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
-  },
-});
+} as const;
+
+export const Fonts = {
+  sans: VeloxTypography.regular,
+  serif: VeloxTypography.regular,
+  rounded: VeloxTypography.medium,
+  mono: VeloxTypography.medium,
+} as const;
