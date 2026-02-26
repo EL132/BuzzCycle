@@ -12,6 +12,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { veloxNavTheme } from '@/constants/theme';
 
+// WIP camera integration is intentionally disabled for Expo Go compatibility.
+// import { CameraPermissionProvider } from '@/src/camera/CameraPermissionProvider';
+
 export const unstable_settings = {
   anchor: '(tabs)',
 };
