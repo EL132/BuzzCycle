@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, AppState, AppStateStatus, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LapList } from '@/components/lap-list';
 import { VeloxText } from '@/components/velox-text';
 import { VeloxColors } from '@/constants/theme';
 import { Workout } from '@/types/workout';
@@ -13,10 +14,11 @@ import { saveWorkout } from '@/utils/workouts-storage';
 // import { VeloxCamera } from '@/src/camera/VeloxCamera';
 
 export default function TrainingScreen() {
-  const [isActive, setIsActive] = useState(false);
-  const [startedAtMs, setStartedAtMs] = useState<number | null>(null);
+  const [isRunning, setIsRunning] = useState(false);
+  const [sessionStartedAtMs, setSessionStartedAtMs] = useState<number | null>(null);
   const [lapStartedAtMs, setLapStartedAtMs] = useState<number | null>(null);
-  const [nowMs, setNowMs] = useState<number>(Date.now());
+  const [elapsedTotalMs, setElapsedTotalMs] = useState<number>(0);
+  const [elapsedLapMs, setElapsedLapMs] = useState<number>(0);
   const [lapsMs, setLapsMs] = useState<number[]>([]);
   const [showPreview, setShowPreview] = useState(false);
   const [isResumeRequired, setIsResumeRequired] = useState(false);
@@ -25,16 +27,18 @@ export default function TrainingScreen() {
   const isGranted = true;
 
   useEffect(() => {
-    if (!isActive) {
+    if (!isRunning || !sessionStartedAtMs || !lapStartedAtMs) {
       return;
     }
 
     const interval = setInterval(() => {
-      setNowMs(Date.now());
+      const now = Date.now();
+      setElapsedTotalMs(now - sessionStartedAtMs);
+      setElapsedLapMs(now - lapStartedAtMs);
     }, 33);
 
     return () => clearInterval(interval);
-  }, [isActive]);
+  }, [isRunning, sessionStartedAtMs, lapStartedAtMs]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
@@ -42,55 +46,60 @@ export default function TrainingScreen() {
       appStateRef.current = nextState;
 
       if (
-        isActive &&
+        isRunning &&
         prevState === 'active' &&
         (nextState === 'inactive' || nextState === 'background')
       ) {
         setIsResumeRequired(true);
       }
 
-      if (isActive && (prevState === 'inactive' || prevState === 'background') && nextState === 'active') {
-        setNowMs(Date.now());
+      if (
+        isRunning &&
+        sessionStartedAtMs &&
+        lapStartedAtMs &&
+        (prevState === 'inactive' || prevState === 'background') &&
+        nextState === 'active'
+      ) {
+        const now = Date.now();
+        setElapsedTotalMs(now - sessionStartedAtMs);
+        setElapsedLapMs(now - lapStartedAtMs);
       }
     });
 
     return () => {
       subscription.remove();
     };
-  }, [isActive]);
-
-  const totalMs = useMemo(() => {
-    if (!isActive || !startedAtMs) {
-      return 0;
-    }
-    return nowMs - startedAtMs;
-  }, [isActive, nowMs, startedAtMs]);
-
-  const currentLapMs = useMemo(() => {
-    if (!isActive || !lapStartedAtMs) {
-      return 0;
-    }
-    return nowMs - lapStartedAtMs;
-  }, [isActive, lapStartedAtMs, nowMs]);
+  }, [isRunning, sessionStartedAtMs, lapStartedAtMs]);
 
   const handleStart = () => {
     const start = Date.now();
-    setNowMs(start);
-    setStartedAtMs(start);
+    setSessionStartedAtMs(start);
     setLapStartedAtMs(start);
+    setElapsedTotalMs(0);
+    setElapsedLapMs(0);
     setLapsMs([]);
     setShowPreview(false);
     setIsResumeRequired(false);
-    setIsActive(true);
+    setIsRunning(true);
   };
 
   const handleLap = () => {
-    if (!isActive || !lapStartedAtMs) {
+    if (!isRunning || !lapStartedAtMs || !sessionStartedAtMs) {
       return;
     }
-    const split = Date.now() - lapStartedAtMs;
+
+    const now = Date.now();
+    const split = now - lapStartedAtMs;
+    if (split <= 0) {
+      return;
+    }
+
+    // Keep stored laps in chronological order for compatibility with history/detail screens.
     setLapsMs((prev) => [...prev, split]);
-    setLapStartedAtMs(Date.now());
+    setLapStartedAtMs(now);
+    setElapsedTotalMs(now - sessionStartedAtMs);
+    setElapsedLapMs(0);
+
     lapFlashOpacity.stopAnimation();
     lapFlashOpacity.setValue(0.35);
     Animated.timing(lapFlashOpacity, {
@@ -101,18 +110,18 @@ export default function TrainingScreen() {
   };
 
   const handleStop = async () => {
-    if (!isActive || !startedAtMs || !lapStartedAtMs) {
+    if (!isRunning || !sessionStartedAtMs || !lapStartedAtMs) {
       return;
     }
 
     const ended = Date.now();
-    const total = ended - startedAtMs;
+    const total = ended - sessionStartedAtMs;
     const currentLap = ended - lapStartedAtMs;
     const allLaps = currentLap > 0 ? [...lapsMs, currentLap] : lapsMs;
 
     const workout: Workout = {
-      id: `${startedAtMs}-${Math.random().toString(36).slice(2, 8)}`,
-      startedAt: new Date(startedAtMs).toISOString(),
+      id: `${sessionStartedAtMs}-${Math.random().toString(36).slice(2, 8)}`,
+      startedAt: new Date(sessionStartedAtMs).toISOString(),
       endedAt: new Date(ended).toISOString(),
       totalMs: total,
       lapMs: allLaps,
@@ -120,18 +129,19 @@ export default function TrainingScreen() {
 
     await saveWorkout(workout);
 
-    setIsActive(false);
-    setStartedAtMs(null);
+    setIsRunning(false);
+    setSessionStartedAtMs(null);
     setLapStartedAtMs(null);
-    setNowMs(Date.now());
+    setElapsedTotalMs(0);
+    setElapsedLapMs(0);
     setLapsMs([]);
     setShowPreview(false);
     setIsResumeRequired(false);
   };
 
-  const isCameraRunning = isActive && isGranted && !isResumeRequired;
+  const isCameraRunning = isRunning && isGranted && !isResumeRequired;
 
-  if (!isActive) {
+  if (!isRunning) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         <View style={styles.idleContainer}>
@@ -188,7 +198,7 @@ export default function TrainingScreen() {
               Current Lap
             </VeloxText>
             <VeloxText tabular weight="bold" style={styles.primaryTimer}>
-              {formatDuration(currentLapMs)}
+              {formatDuration(elapsedLapMs)}
             </VeloxText>
           </View>
 
@@ -197,14 +207,7 @@ export default function TrainingScreen() {
               Total Time
             </VeloxText>
             <VeloxText tabular weight="medium" style={styles.secondaryTimer}>
-              {formatDuration(totalMs)}
-            </VeloxText>
-          </View>
-
-          <View style={styles.lapRow}>
-            <VeloxText tone="muted">Lap Count</VeloxText>
-            <VeloxText tabular tone="accent" weight="medium">
-              {lapsMs.length + 1}
+              {formatDuration(elapsedTotalMs)}
             </VeloxText>
           </View>
 
@@ -219,6 +222,13 @@ export default function TrainingScreen() {
                 STOP
               </VeloxText>
             </Pressable>
+          </View>
+
+          <View style={styles.previousLapsSection}>
+            <VeloxText tone="muted" style={styles.sectionLabel}>
+              Previous Laps
+            </VeloxText>
+            <LapList lapsMs={lapsMs} />
           </View>
         </View>
       </View>
@@ -330,34 +340,30 @@ const styles = StyleSheet.create({
   },
   metricBlock: {
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 8,
   },
   metricLabel: {
     fontSize: 14,
-    marginBottom: 8,
+    marginBottom: 6,
     textTransform: 'uppercase',
     letterSpacing: 1,
   },
   primaryTimer: {
-    fontSize: 74,
-    lineHeight: 84,
+    fontSize: 70,
+    lineHeight: 80,
     color: VeloxColors.electricLime,
   },
   secondaryTimer: {
-    fontSize: 42,
-    lineHeight: 52,
-  },
-  lapRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 4,
+    fontSize: 36,
+    lineHeight: 44,
   },
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
+    marginTop: 2,
+    marginBottom: 10,
   },
   lapButton: {
     borderWidth: 1,
@@ -378,6 +384,16 @@ const styles = StyleSheet.create({
   },
   stopText: {
     fontSize: 20,
+    letterSpacing: 0.8,
+  },
+  previousLapsSection: {
+    flex: 1,
+    minHeight: 0,
+    gap: 8,
+  },
+  sectionLabel: {
+    fontSize: 14,
+    textTransform: 'uppercase',
     letterSpacing: 0.8,
   },
 });
